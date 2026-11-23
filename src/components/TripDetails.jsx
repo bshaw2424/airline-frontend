@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import EditTrip from "./EditTrip";
@@ -7,6 +7,7 @@ import TripMap from "./TripMap";
 import EditTripStop from "./EditTripStop";
 import TripStopPhotos from "./TripStopPhotos";
 import TripSharePanel from "./TripSharePanel";
+import CityAutocomplete from "./CityAutocomplete";
 
 const initialDestination = {
   name: "",
@@ -15,6 +16,11 @@ const initialDestination = {
   state: "",
   country: "",
   airportCode: "",
+  travelMode: "",
+  arrivalAirportCode: "",
+  arrivalAirportName: "",
+  departurePlace: "",
+  travelNote: "",
 };
 
 const destinationTypes = [
@@ -41,6 +47,30 @@ const tripIdeaGroups = [
     ],
   },
 ];
+
+function hasDuplicateDestination(stops, destination, excludedStopId) {
+  const normalize = value =>
+    (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+  const airportCode = normalize(destination.airportCode);
+
+  return stops.some(stop => {
+    if (stop.id === excludedStopId) return false;
+
+    if (destination.type === "airport" && airportCode) {
+      return (
+        stop.type === "airport" && normalize(stop.airportCode) === airportCode
+      );
+    }
+
+    return (
+      normalize(stop.name) === normalize(destination.name) &&
+      normalize(stop.city) === normalize(destination.city) &&
+      normalize(stop.state) === normalize(destination.state) &&
+      normalize(stop.country) === normalize(destination.country)
+    );
+  });
+}
 
 export default function TripDetails() {
   const { id } = useParams();
@@ -82,6 +112,39 @@ export default function TripDetails() {
     reorderingStops ||
     savingStop;
 
+  const editHeadingRef = useRef(null);
+  const returnEditButtonRef = useRef(null);
+  const editingStopId = editingStop?.id;
+
+  const handleSelectCity = useCallback(location => {
+    setDestination(current => ({
+      ...current,
+      ...location,
+      name: current.type === "city" ? location.city : current.name,
+    }));
+    setAddDestinationError("");
+  }, []);
+
+  useEffect(() => {
+    if (editingStopId) {
+      const heading = editHeadingRef.current;
+
+      if (heading) {
+        heading.scrollIntoView({ block: "start" });
+        heading.focus({ preventScroll: true });
+      }
+
+      return;
+    }
+
+    const editButton = returnEditButtonRef.current;
+    returnEditButtonRef.current = null;
+
+    if (editButton?.isConnected) {
+      editButton.focus();
+    }
+  }, [editingStopId]);
+
   const handleStartEditStop = stop => {
     // Copy the saved values so Cancel can discard the draft.
     setEditingStop({
@@ -92,6 +155,11 @@ export default function TripDetails() {
       state: stop.state ?? "",
       country: stop.country ?? "",
       airportCode: stop.airportCode ?? "",
+      travelMode: stop.gettingThere?.mode ?? "",
+      arrivalAirportCode: stop.gettingThere?.arrivalAirportCode ?? "",
+      arrivalAirportName: stop.gettingThere?.arrivalAirportName ?? "",
+      departurePlace: stop.gettingThere?.departurePlace ?? "",
+      travelNote: stop.gettingThere?.note ?? "",
     });
     setEditStopError("");
   };
@@ -99,6 +167,23 @@ export default function TripDetails() {
   const handleEditStopChange = event => {
     const { name, value } = event.target;
     setEditingStop(previous => ({ ...previous, [name]: value }));
+    setEditStopError("");
+  };
+
+  const handleEditArrivalAirport = airport => {
+    const code = (airport.airport_code ?? "").trim().toUpperCase();
+
+    if (!/^[A-Z0-9]{3}$/.test(code)) {
+      setEditStopError("Choose an airport with a valid code.");
+      return;
+    }
+
+    setEditingStop(previous => ({
+      ...previous,
+      arrivalAirportCode: code,
+      arrivalAirportName:
+        airport.airport_name?.trim() || airport.name?.trim() || "",
+    }));
     setEditStopError("");
   };
 
@@ -112,16 +197,53 @@ export default function TripDetails() {
 
     if (!editingStop || isDestinationBusy) return;
 
-    const { id: stopId, ...fields } = editingStop;
+    if (hasDuplicateDestination(itineraryStops, editingStop, editingStop.id)) {
+      setEditStopError("You already added this destination.");
+      return;
+    }
+
+    const {
+      id: stopId,
+      travelMode,
+      arrivalAirportCode,
+      arrivalAirportName,
+      departurePlace,
+      travelNote,
+      ...fields
+    } = editingStop;
+
+    let gettingThere = null;
+
+    if (travelMode === "flight") {
+      if (!arrivalAirportCode) {
+        setEditStopError("Choose the airport you plan to fly into.");
+        return;
+      }
+
+      gettingThere = {
+        mode: "flight",
+        arrivalAirportCode,
+        arrivalAirportName,
+        note: travelNote.trim(),
+      };
+    }
+
+    if (travelMode === "drive") {
+      gettingThere = {
+        mode: "drive",
+        departurePlace: departurePlace.trim(),
+        note: travelNote.trim(),
+      };
+    }
 
     setSavingStop(true);
     setEditStopError("");
 
     try {
-      const response = await api.patch(
-        `/api/trips/${id}/stops/${stopId}`,
-        fields,
-      );
+      const response = await api.patch(`/api/trips/${id}/stops/${stopId}`, {
+        ...fields,
+        gettingThere,
+      });
       setTrip(response.data.trip);
       handleCancelEditStop();
     } catch (error) {
@@ -156,39 +278,21 @@ export default function TripDetails() {
     setAddDestinationError("");
   };
 
-  const handleAddSelectedAirport = async selectedAirport => {
-    if (isDestinationBusy) {
+  const handleSelectArrivalAirport = airport => {
+    const code = (airport.airport_code ?? "").trim().toUpperCase();
+
+    if (!/^[A-Z0-9]{3}$/.test(code)) {
+      setAddDestinationError("Choose an airport with a valid code.");
       return;
     }
 
-    setAddingDestination(true);
-    setDestinationError("");
-
-    try {
-      const response = await api.post(`/api/trips/${id}/stops`, {
-        name:
-          selectedAirport.airport_name ||
-          selectedAirport.name ||
-          selectedAirport.city,
-        type: "airport",
-        city: selectedAirport.city || "",
-        state: selectedAirport.state || "",
-        country: "",
-        airportCode: selectedAirport.airport_code || "",
-      });
-
-      setTrip(response.data.trip);
-    } catch (error) {
-      console.error("Unable to add selected airport:", error);
-
-      setDestinationError(
-        error.response?.data?.message ||
-          error.response?.data?.error ||
-          "Unable to add airport. Please try again.",
-      );
-    } finally {
-      setAddingDestination(false);
-    }
+    setDestination(current => ({
+      ...current,
+      arrivalAirportCode: code,
+      arrivalAirportName:
+        airport.airport_name?.trim() || airport.name?.trim() || "",
+    }));
+    setAddDestinationError("");
   };
 
   const handleAddDestination = async e => {
@@ -205,10 +309,48 @@ export default function TripDetails() {
       return;
     }
 
-    const code = destination.airportCode.trim().toUpperCase();
+    const code = (destination.airportCode ?? "").trim().toUpperCase();
 
     if (code && !/^[A-Z0-9]{3}$/.test(code)) {
       setAddDestinationError("Airport code must contain three characters.");
+      return;
+    }
+
+    const {
+      travelMode,
+      arrivalAirportCode,
+      arrivalAirportName = "",
+      departurePlace = "",
+      travelNote = "",
+    } = destination;
+
+    let gettingThere;
+
+    if (travelMode === "flight") {
+      if (!arrivalAirportCode) {
+        setAddDestinationError("Choose the airport you plan to fly into.");
+        return;
+      }
+      gettingThere = {
+        mode: "flight",
+        arrivalAirportCode,
+        arrivalAirportName: arrivalAirportName.trim(),
+        note: travelNote.trim(),
+      };
+    }
+
+    if (travelMode === "drive") {
+      gettingThere = {
+        mode: "drive",
+        departurePlace: departurePlace.trim(),
+        note: travelNote.trim(),
+      };
+    }
+
+    const isDuplicate = hasDuplicateDestination(itineraryStops, destination);
+
+    if (isDuplicate) {
+      setAddDestinationError("You already added this destination.");
       return;
     }
 
@@ -217,8 +359,9 @@ export default function TripDetails() {
 
     try {
       const response = await api.post(`/api/trips/${id}/stops`, {
-        ...destination,
         name,
+        type: destination.type,
+        gettingThere,
         city: destination.city.trim(),
         state: destination.state.trim(),
         country: destination.country.trim(),
@@ -551,33 +694,6 @@ export default function TripDetails() {
       </Link>
 
       <section className="border rounded-3 p-4">
-        {/* Scenic trip cover image */}
-        <div
-          className="rounded-3 overflow-hidden mb-4"
-          style={{
-            height: "clamp(200px, 35vw, 360px)",
-            background:
-              "linear-gradient(135deg, #0d6e7a 0%, #198f9c 55%, #79c9c5 100%)",
-          }}
-        >
-          {trip.coverImage ? (
-            <img
-              src={trip.coverImage}
-              alt={`${trip.name} cover`}
-              className="w-100 h-100"
-              style={{ objectFit: "cover" }}
-            />
-          ) : (
-            <div className="d-flex flex-column justify-content-center align-items-center h-100 text-white text-center p-3">
-              <span aria-hidden="true" style={{ fontSize: "3rem" }}>
-                ✈️
-              </span>
-              <h2 className="h4 fw-bold mt-2 mb-1">Your Next Adventure</h2>
-              <p className="mb-0">Start exploring your destinations</p>
-            </div>
-          )}
-        </div>
-
         {/* Trip heading and actions */}
         <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3">
           <h1 className="fw-bold mb-0">{trip.name}</h1>
@@ -691,15 +807,6 @@ export default function TripDetails() {
             <span className="badge text-bg-secondary">{destinationCount}</span>
           </div>
 
-          {/* Search existing airports */}
-          <div className="mb-4">
-            <DestinationSearch
-              mode="trip"
-              onSelect={handleAddSelectedAirport}
-              disabled={isDestinationBusy}
-            />
-          </div>
-
           {itineraryStops.length > 0 && <TripMap stops={itineraryStops} />}
 
           <div className="mb-4 d-grid gap-2 d-lg-flex">
@@ -741,12 +848,109 @@ export default function TripDetails() {
             aria-hidden={!isAddDestinationOpen}
           >
             <div className="overflow-hidden">
+              {isAddDestinationOpen && (
+                <div className="border rounded-3 p-3 mt-3">
+                  <label htmlFor="trip-travel-mode" className="form-label">
+                    Getting there (optional)
+                  </label>
+                  <select
+                    id="trip-travel-mode"
+                    name="travelMode"
+                    className="form-select"
+                    value={destination.travelMode}
+                    onChange={handleDestinationChange}
+                    disabled={isDestinationBusy}
+                  >
+                    <option value="">Skip for now</option>
+                    <option value="flight">Flight</option>
+                    <option value="drive">Drive</option>
+                  </select>
+
+                  {destination.travelMode === "flight" && (
+                    <div className="mt-3">
+                      <DestinationSearch
+                        mode="trip"
+                        onSelect={handleSelectArrivalAirport}
+                        disabled={isDestinationBusy}
+                      />
+                      {destination.arrivalAirportCode && (
+                        <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+                          <p className="mb-0" role="status">
+                            <strong>Fly into</strong>{" "}
+                            {destination.arrivalAirportCode}
+                            {destination.arrivalAirportName &&
+                              ` - ${destination.arrivalAirportName}`}
+                          </p>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            disabled={isDestinationBusy}
+                            onClick={() => {
+                              setDestination(current => ({
+                                ...current,
+                                arrivalAirportCode: "",
+                                arrivalAirportName: "",
+                              }));
+                              setAddDestinationError("");
+                            }}
+                          >
+                            Remove airport
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {destination.travelMode === "drive" && (
+                    <div className="mt-3">
+                      <label
+                        htmlFor="trip-departure-place"
+                        className="form-label"
+                      >
+                        Driving from (optional)
+                      </label>
+                      <input
+                        id="trip-departure-place"
+                        name="departurePlace"
+                        className="form-control"
+                        value={destination.departurePlace}
+                        onChange={handleDestinationChange}
+                        maxLength={150}
+                        disabled={isDestinationBusy}
+                      />
+                    </div>
+                  )}
+
+                  {destination.travelMode && (
+                    <div className="mt-3">
+                      <label htmlFor="trip-travel-note" className="form-label">
+                        Travel note (optional)
+                      </label>
+                      <textarea
+                        id="trip-travel-note"
+                        name="travelNote"
+                        className="form-control"
+                        value={destination.travelNote}
+                        onChange={handleDestinationChange}
+                        maxLength={300}
+                        disabled={isDestinationBusy}
+                        placeholder="Trip Details...time, location, etc..."
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
               <form
                 onSubmit={handleAddDestination}
                 className="border rounded-3 p-3 mt-3"
               >
                 <h3 className="h6 mb-3">Add Destination</h3>
-
+                {isAddDestinationOpen && (
+                  <CityAutocomplete
+                    onSelect={handleSelectCity}
+                    disabled={isDestinationBusy}
+                  />
+                )}
                 <div className="row g-3">
                   <div className="col-12 col-md-8">
                     <label htmlFor="destination-name" className="form-label">
@@ -864,7 +1068,10 @@ export default function TripDetails() {
                 </div>
 
                 {addDestinationError && (
-                  <p className="text-danger mt-3 mb-0" role="alert">
+                  <p
+                    className="text-danger text-center mt-3 px-2 py-1 mb-0 border border-danger rounded"
+                    role="alert"
+                  >
                     {addDestinationError}
                   </p>
                 )}
@@ -987,7 +1194,10 @@ export default function TripDetails() {
               </h3>
 
               {moveIdeaError && (
-                <p className="text-danger" role="alert">
+                <p
+                  className="text-danger text-center mt-3 px-2 py-1 mb-0 border border-danger rounded"
+                  role="alert"
+                >
                   {moveIdeaError}
                 </p>
               )}
@@ -1035,16 +1245,25 @@ export default function TripDetails() {
           )}
 
           {editingStop && (
-            <EditTripStop
-              stop={editingStop}
-              destinationTypes={destinationTypes}
-              isBusy={isDestinationBusy}
-              isSaving={savingStop}
-              error={editStopError}
-              onChange={handleEditStopChange}
-              onSave={handleSaveStop}
-              onCancel={handleCancelEditStop}
-            />
+            <div
+              ref={editHeadingRef}
+              tabIndex={-1}
+              role="group"
+              aria-label={`Edit destination: ${editingStop.name}`}
+              style={{ scrollMarginTop: "5rem" }}
+            >
+              <EditTripStop
+                stop={editingStop}
+                destinationTypes={destinationTypes}
+                isBusy={isDestinationBusy}
+                isSaving={savingStop}
+                error={editStopError}
+                onChange={handleEditStopChange}
+                onSave={handleSaveStop}
+                onCancel={handleCancelEditStop}
+                onSelectArrivalAirport={handleEditArrivalAirport}
+              />
+            </div>
           )}
 
           {photoStop && (
@@ -1098,6 +1317,29 @@ export default function TripDetails() {
                         </span>
                       )}
                     </div>
+
+                    {stop.gettingThere?.mode === "flight" && (
+                      <div>
+                        <strong>Fly into:</strong>{" "}
+                        {stop.gettingThere.arrivalAirportCode}
+                        {stop.gettingThere.arrivalAirportName &&
+                          ` — ${stop.gettingThere.arrivalAirportName}`}
+                      </div>
+                    )}
+
+                    {stop.gettingThere?.mode === "drive" && (
+                      <div>
+                        <strong>Getting there:</strong> Drive
+                        {stop.gettingThere.departurePlace &&
+                          ` from ${stop.gettingThere.departurePlace}`}
+                      </div>
+                    )}
+
+                    {stop.gettingThere?.note && (
+                      <div>
+                        <strong>Travel note:</strong> {stop.gettingThere.note}
+                      </div>
+                    )}
                   </div>
 
                   <button
@@ -1144,7 +1386,10 @@ export default function TripDetails() {
                         <button
                           type="button"
                           className="btn btn-outline-primary btn-sm"
-                          onClick={() => handleStartEditStop(stop)}
+                          onClick={event => {
+                            returnEditButtonRef.current = event.currentTarget;
+                            handleStartEditStop(stop);
+                          }}
                           disabled={isDestinationBusy || Boolean(editingStop)}
                           aria-label={`Edit ${stop.name}`}
                         >
