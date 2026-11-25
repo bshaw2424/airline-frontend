@@ -81,7 +81,18 @@ export default function DestinationSearch({
         .slice(0, 10)
     : [];
 
-  const results = isTripMode ? apiResults : collectionResults;
+  const exactAirport =
+    isTripMode && /^[a-z0-9]{3}$/.test(searchTerm)
+      ? apiResults.find(
+          airport => airport.airport_code?.trim().toLowerCase() === searchTerm,
+        )
+      : undefined;
+
+  const results = isTripMode
+    ? exactAirport
+      ? [exactAirport]
+      : apiResults
+    : collectionResults;
 
   const handleSelect = destination => {
     onSelect(destination);

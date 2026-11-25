@@ -8,6 +8,9 @@ import EditTripStop from "./EditTripStop";
 import TripStopPhotos from "./TripStopPhotos";
 import TripSharePanel from "./TripSharePanel";
 import CityAutocomplete from "./CityAutocomplete";
+import IdeaBrowser, { useIdeaCatalog } from "./IdeaBrowser";
+// react icons
+import { BiCollection } from "react-icons/bi";
 
 const initialDestination = {
   name: "",
@@ -29,23 +32,6 @@ const destinationTypes = [
   { value: "attraction", label: "Attraction" },
   { value: "region", label: "State / Region" },
   { value: "custom", label: "Custom Place" },
-];
-
-const tripIdeaGroups = [
-  {
-    category: "Beaches",
-    ideas: [
-      { id: "san-diego-mission-beach", name: "Mission Beach" },
-      { id: "san-diego-la-jolla-shores", name: "La Jolla Shores" },
-    ],
-  },
-  {
-    category: "Attractions",
-    ideas: [
-      { id: "san-diego-balboa-park", name: "Balboa Park" },
-      { id: "san-diego-uss-midway-museum", name: "USS Midway Museum" },
-    ],
-  },
 ];
 
 function hasDuplicateDestination(stops, destination, excludedStopId) {
@@ -77,6 +63,7 @@ export default function TripDetails() {
   const navigate = useNavigate();
 
   const [trip, setTrip] = useState(null);
+  const [sourceCollectionId, setSourceCollectionId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -87,7 +74,7 @@ export default function TripDetails() {
 
   const [isAddDestinationOpen, setIsAddDestinationOpen] = useState(false);
   const [isFindIdeasOpen, setIsFindIdeasOpen] = useState(false);
-  const [ideaCategory, setIdeaCategory] = useState("All");
+  const ideaCatalog = useIdeaCatalog();
   const [savingIdeaId, setSavingIdeaId] = useState(null);
   const [saveIdeaError, setSaveIdeaError] = useState("");
   const [addDestinationError, setAddDestinationError] = useState("");
@@ -513,6 +500,7 @@ export default function TripDetails() {
         const response = await api.get(`/api/trips/${id}`, {
           signal: controller.signal,
         });
+        setSourceCollectionId(response.data.sourceCollectionId ?? null);
 
         setTrip(response.data.trip);
       } catch (error) {
@@ -561,11 +549,8 @@ export default function TripDetails() {
 
   if (!trip) return null;
 
-  const savedIdeaIds = new Set(trip.savedIdeas ?? []);
-  const savedIdeas = tripIdeaGroups.flatMap(({ category, ideas }) =>
-    ideas
-      .filter(idea => savedIdeaIds.has(idea.id))
-      .map(idea => ({ ...idea, category })),
+  const savedIdeas = ideaCatalog.ideas.filter(idea =>
+    (trip.savedIdeas ?? []).includes(idea.id),
   );
 
   const tripStops = trip.tripStops || [];
@@ -608,19 +593,20 @@ export default function TripDetails() {
   // Count only destinations actually displayed.
   const destinationCount = itineraryStops.length;
 
-  const handleMoveIdea = async ideaId => {
-    setMovingIdeaId(ideaId);
+  const handleMoveIdea = async (ideaId = null) => {
+    setMovingIdeaId(ideaId ?? "all");
     setMoveIdeaError("");
 
     try {
-      const { data } = await api.post(`/api/trips/${id}/ideas/${ideaId}/move`);
+      const action = ideaId ? `${ideaId}/move` : "move-all";
+      const { data } = await api.post(`/api/trips/${id}/ideas/${action}`);
 
       setTrip(currentTrip =>
         currentTrip?._id === id ? data.trip : currentTrip,
       );
     } catch (error) {
       setMoveIdeaError(
-        error.response?.data?.message || "Unable to move this idea.",
+        error.response?.data?.message || "Unable to update the itinerary.",
       );
     } finally {
       setMovingIdeaId(null);
@@ -802,14 +788,14 @@ export default function TripDetails() {
         {/* Trip destinations */}
         <section className="border-top mt-4 pt-4">
           <div className="d-flex justify-content-between align-items-center gap-2 mb-3">
-            <h2 className="h5 mb-0">Trip Destinations</h2>
+            <h2 className="h4 mb-0">Trip Destinations</h2>
 
             <span className="badge text-bg-secondary">{destinationCount}</span>
           </div>
 
           {itineraryStops.length > 0 && <TripMap stops={itineraryStops} />}
 
-          <div className="mb-4 d-grid gap-2 d-lg-flex">
+          <div className="mb-3 d-grid gap-2 d-lg-flex">
             <button
               ref={addDestinationButton}
               type="button"
@@ -1104,94 +1090,77 @@ export default function TripDetails() {
             hidden={!isFindIdeasOpen}
           >
             <h3 id="find-ideas-heading" className="h5">
-              Ideas for San Diego
+              Find ideas
             </h3>
             {saveIdeaError && (
               <p className="text-danger mb-3" role="alert">
                 {saveIdeaError}
               </p>
             )}
-
-            <div
-              className="d-flex flex-wrap gap-2 mb-3"
-              role="group"
-              aria-label="Filter ideas"
-            >
-              {["All", "Beaches", "Attractions"].map(category => {
-                const isSelected = ideaCategory === category;
-
-                return (
-                  <button
-                    key={category}
-                    type="button"
-                    className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-outline-primary"}`}
-                    aria-pressed={isSelected}
-                    onClick={() => setIdeaCategory(category)}
-                  >
-                    {category}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="row g-3">
-              {tripIdeaGroups
-                .filter(
-                  group =>
-                    ideaCategory === "All" || group.category === ideaCategory,
-                )
-                .map(group => (
-                  <div key={group.category} className="col-sm-6">
-                    <h4 className="h6">{group.category}</h4>
-                    <ul className="mb-0">
-                      {group.ideas.map(idea => {
-                        const isSaved = (trip.savedIdeas ?? []).includes(
-                          idea.id,
-                        );
-                        const isSaving = savingIdeaId === idea.id;
-
-                        return (
-                          <li key={idea.id} className="mb-2">
-                            {idea.name}{" "}
-                            {isSaved ? (
-                              <span
-                                className="text-success ms-1"
-                                role="img"
-                                aria-label="Saved"
-                              >
-                                ✓
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn btn-outline-primary btn-sm"
-                                disabled={
-                                  savingIdeaId !== null ||
-                                  unsavingIdeaId !== null
-                                }
-                                onClick={() => handleSaveIdea(idea.id)}
-                                aria-label={`Save ${idea.name}`}
-                              >
-                                {isSaving ? "Saving…" : "Save"}
-                              </button>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
-            </div>
+            {isFindIdeasOpen && (
+              <IdeaBrowser
+                key={id}
+                catalog={ideaCatalog}
+                suggestedCities={tripStops.map(
+                  stop => stop.city || (stop.type === "city" ? stop.name : ""),
+                )}
+                savedIds={trip.savedIdeas ?? []}
+                busy={
+                  savingIdeaId !== null ||
+                  unsavingIdeaId !== null ||
+                  movingIdeaId !== null
+                }
+                onSave={handleSaveIdea}
+              />
+            )}
           </section>
+
+          {trip.savedIdeas?.length > 0 && ideaCatalog.error && (
+            <p className="text-danger" role="alert">
+              {ideaCatalog.error}
+            </p>
+          )}
+
+          {sourceCollectionId && (
+            <p className="mb-3 d-grid gap-2 d-lg-flex">
+              <Link
+                className="btn btn-sm btn-info p-2"
+                to={`/collections/${sourceCollectionId}`}
+              >
+                View source collection{" "}
+                <span>
+                  <BiCollection />
+                </span>
+              </Link>
+            </p>
+          )}
 
           {savedIdeas.length > 0 && (
             <section
               className="border rounded p-3 mb-4"
               aria-labelledby="saved-ideas-heading"
             >
-              <h3 id="saved-ideas-heading" className="h5">
-                Saved ideas
-              </h3>
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h3 id="saved-ideas-heading" className="h5 mb-0">
+                  Saved ideas
+                </h3>
+                {savedIdeas.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={
+                      movingIdeaId !== null ||
+                      savingIdeaId !== null ||
+                      unsavingIdeaId !== null
+                    }
+                    onClick={() => handleMoveIdea()}
+                  >
+                    {movingIdeaId === "all"
+                      ? "Adding…"
+                      : "Add all to itinerary"}
+                  </button>
+                )}
+              </div>
 
               {moveIdeaError && (
                 <p
@@ -1221,9 +1190,9 @@ export default function TripDetails() {
                       type="button"
                       className="btn btn-outline-secondary btn-sm mt-2 ms-2"
                       disabled={
-                        unsavingIdeaId !== null ||
                         movingIdeaId !== null ||
-                        savingIdeaId !== null
+                        savingIdeaId !== null ||
+                        unsavingIdeaId !== null
                       }
                       onClick={() => handleUnsaveIdea(idea.id)}
                     >

@@ -1,3 +1,4 @@
+import DestinationSearch from "./DestinationSearch";
 // Each entry describes a text input. The name matches a field on the stop
 // and tells TripDetails which value to update when the user types.
 const textFields = [
@@ -19,6 +20,8 @@ export default function EditTripStop({
   onChange,
   onSave,
   onCancel,
+  onSelectArrivalAirport,
+  headingRef,
 }) {
   return (
     <form
@@ -26,10 +29,9 @@ export default function EditTripStop({
       aria-labelledby="edit-trip-stop-heading"
       onSubmit={onSave}
     >
-      <h3 id="edit-trip-stop-heading" className="h6 mb-3">
-        Edit destination
-      </h3>
-
+      <h2 ref={headingRef} tabIndex={-1} className="h3">
+        Edit: {stop.name}
+      </h2>
       {/* Lock the form controls while the save request is in progress. */}
       <fieldset disabled={isSaving}>
         <div className="row g-3">
@@ -71,6 +73,75 @@ export default function EditTripStop({
             </div>
           ))}
 
+          <div className="mt-3">
+            <label htmlFor="edit-travel-mode" className="form-label">
+              Getting there (optional)
+            </label>
+            <select
+              id="edit-travel-mode"
+              name="travelMode"
+              className="form-select"
+              value={stop.travelMode}
+              onChange={onChange}
+              disabled={isBusy}
+            >
+              <option value="">Skip for now</option>
+              <option value="flight">Flight</option>
+              <option value="drive">Drive</option>
+            </select>
+
+            {stop.travelMode === "flight" && (
+              <div className="mt-3">
+                <DestinationSearch
+                  mode="trip"
+                  onSelect={onSelectArrivalAirport}
+                  disabled={isBusy}
+                />
+                {stop.arrivalAirportCode && (
+                  <p className="mt-2 mb-0" role="status">
+                    Fly into {stop.arrivalAirportCode}
+                    {stop.arrivalAirportName && ` - ${stop.arrivalAirportName}`}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {stop.travelMode === "drive" && (
+              <div className="mt-3">
+                <label htmlFor="edit-departure-place" className="form-label">
+                  Driving from (optional)
+                </label>
+                <input
+                  id="edit-departure-place"
+                  name="departurePlace"
+                  className="form-control"
+                  value={stop.departurePlace}
+                  onChange={onChange}
+                  maxLength={150}
+                  disabled={isBusy}
+                />
+              </div>
+            )}
+
+            {stop.travelMode && (
+              <div className="mt-3">
+                <label htmlFor="edit-travel-note" className="form-label">
+                  Travel note (optional)
+                </label>
+                <textarea
+                  id="edit-travel-note"
+                  name="travelNote"
+                  className="form-control"
+                  value={stop.travelNote}
+                  onChange={onChange}
+                  maxLength={300}
+                  placeholder="Updated Details..."
+                  disabled={isBusy}
+                />
+              </div>
+            )}
+          </div>
+
           <div className="col-12 d-flex gap-2">
             {/* Wait for any active itinerary operation before saving. */}
             <button
@@ -93,7 +164,10 @@ export default function EditTripStop({
 
       {/* Show the save error so the user can correct the draft and retry. */}
       {error && (
-        <p className="text-danger mt-2 mb-0" role="alert">
+        <p
+          className="text-danger mt-4 mb-0 p-2 text-center border border-danger rounded h5"
+          role="alert"
+        >
           {error}
         </p>
       )}

@@ -104,9 +104,6 @@ const router = createBrowserRouter(
         loader={airlinesLoader}
       />
 
-      {/* Trips  */}
-      <Route path="my-trips" element={<MyTrips />} />
-
       <Route
         path="collections/:id"
         element={<CollectionDetails />}
