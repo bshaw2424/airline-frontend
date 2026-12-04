@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useJsApiLoader } from "@react-google-maps/api";
 
-export default function CityAutocomplete({ onSelect, disabled }) {
+export default function DestinationAutocomplete({
+  onSelect,
+  disabled,
+  forRoute = false,
+}) {
+  const manualEntry = forRoute
+    ? "Enter the starting point below."
+    : "Enter the destination below.";
   const containerRef = useRef(null);
-  const widgetRef = useRef(null);
   const [error, setError] = useState("");
   const { isLoaded, loadError } = useJsApiLoader({
     id: "google-map-script",
@@ -24,34 +30,52 @@ export default function CityAutocomplete({ onSelect, disabled }) {
 
       try {
         const place = placePrediction.toPlace();
-        await place.fetchFields({ fields: ["addressComponents"] });
+        await place.fetchFields({
+          fields: forRoute
+            ? ["formattedAddress"]
+            : ["displayName", "addressComponents"],
+        });
         if (!active || currentSelection !== selection) return;
+
+        if (forRoute) {
+          const address = place.formattedAddress?.trim();
+          if (address && address.length <= 250) {
+            onSelect(address);
+          } else {
+            setError(manualEntry);
+          }
+          return;
+        }
 
         const addressPart = type =>
           place.addressComponents?.find(part => part.types.includes(type))
             ?.longText ?? "";
 
-        const city = addressPart("locality") || addressPart("postal_town");
-
-        if (!city) {
-          setError("City details are unavailable. Enter the location below.");
+        const name = place.displayName?.trim();
+        if (!name || name.length > 150) {
+          setError("Enter the destination name and location below.");
           return;
         }
 
         onSelect({
-          city,
+          name,
+          city:
+            addressPart("locality") ||
+            addressPart("postal_town") ||
+            addressPart("sublocality_level_1") ||
+            addressPart("administrative_area_level_3"),
           state: addressPart("administrative_area_level_1"),
           country: addressPart("country"),
         });
       } catch {
         if (active && currentSelection === selection) {
-          setError("Could not load city details. Enter the location below.");
+          setError(`Could not load place details. ${manualEntry}`);
         }
       }
     };
 
     const handleSearchError = () => {
-      setError("City search is unavailable. Enter the location below.");
+      setError(`Place search is unavailable. ${manualEntry}`);
     };
 
     const initialize = async () => {
@@ -61,18 +85,22 @@ export default function CityAutocomplete({ onSelect, disabled }) {
 
         if (!active) return;
 
-        widget = new PlaceAutocompleteElement({
-          includedPrimaryTypes: ["(cities)"],
-        });
-        widget.placeholder = "Search for a city";
-        widget.description = "Search for a city to fill the location fields";
+        widget = new PlaceAutocompleteElement();
+        widget.placeholder = forRoute
+          ? "Search for a hotel or address"
+          : "Search for a city, hotel, or attraction";
+        widget.description = forRoute
+          ? "Search for a route starting point"
+          : "Search for a place to fill the destination fields";
         widget.addEventListener("gmp-select", handleSelect);
         widget.addEventListener("gmp-error", handleSearchError);
-        widgetRef.current = widget;
         container.appendChild(widget);
       } catch (error) {
         if (active) {
-          console.error("City autocomplete initialization failed:", error);
+          console.error(
+            "Destination autocomplete initialization failed:",
+            error,
+          );
           handleSearchError();
         }
       }
@@ -85,9 +113,8 @@ export default function CityAutocomplete({ onSelect, disabled }) {
       widget?.removeEventListener("gmp-select", handleSelect);
       widget?.removeEventListener("gmp-error", handleSearchError);
       widget?.remove();
-      widgetRef.current = null;
     };
-  }, [isLoaded, onSelect]);
+  }, [isLoaded, onSelect, forRoute, manualEntry]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -96,11 +123,11 @@ export default function CityAutocomplete({ onSelect, disabled }) {
 
   return (
     <div className="mb-3">
-      <div className="form-label">Find a city (optional)</div>
+      <div className="form-label">Find a place (optional)</div>
       <div ref={containerRef} />
       {(loadError || error) && (
         <p role="status" className="form-text">
-          {error || "City search is unavailable. Enter the location below."}
+          {error || `Place search is unavailable. ${manualEntry}`}
         </p>
       )}
     </div>

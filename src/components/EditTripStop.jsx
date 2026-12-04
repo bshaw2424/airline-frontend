@@ -73,6 +73,22 @@ export default function EditTripStop({
             </div>
           ))}
 
+          <div className="col-12">
+            <label className="form-label" htmlFor="edit-stop-note">
+              Destination note (optional)
+            </label>
+            <textarea
+              id="edit-stop-note"
+              name="note"
+              className="form-control"
+              rows={2}
+              value={stop.note ?? ""}
+              onChange={onChange}
+              maxLength={300}
+              disabled={isBusy}
+            />
+          </div>
+
           <div className="mt-3">
             <label htmlFor="edit-travel-mode" className="form-label">
               Getting there (optional)

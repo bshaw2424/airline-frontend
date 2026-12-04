@@ -7,7 +7,7 @@ import TripMap from "./TripMap";
 import EditTripStop from "./EditTripStop";
 import TripStopPhotos from "./TripStopPhotos";
 import TripSharePanel from "./TripSharePanel";
-import CityAutocomplete from "./CityAutocomplete";
+import DestinationAutocomplete from "./CityAutocomplete";
 import IdeaBrowser, { useIdeaCatalog } from "./IdeaBrowser";
 // react icons
 import { BiCollection } from "react-icons/bi";
@@ -19,6 +19,7 @@ const initialDestination = {
   state: "",
   country: "",
   airportCode: "",
+  note: "",
   travelMode: "",
   arrivalAirportCode: "",
   arrivalAirportName: "",
@@ -103,11 +104,10 @@ export default function TripDetails() {
   const returnEditButtonRef = useRef(null);
   const editingStopId = editingStop?.id;
 
-  const handleSelectCity = useCallback(location => {
+  const handleSelectDestination = useCallback(place => {
     setDestination(current => ({
       ...current,
-      ...location,
-      name: current.type === "city" ? location.city : current.name,
+      ...place,
     }));
     setAddDestinationError("");
   }, []);
@@ -142,6 +142,7 @@ export default function TripDetails() {
       state: stop.state ?? "",
       country: stop.country ?? "",
       airportCode: stop.airportCode ?? "",
+      note: stop.destinationNote ?? "",
       travelMode: stop.gettingThere?.mode ?? "",
       arrivalAirportCode: stop.gettingThere?.arrivalAirportCode ?? "",
       arrivalAirportName: stop.gettingThere?.arrivalAirportName ?? "",
@@ -196,6 +197,7 @@ export default function TripDetails() {
       arrivalAirportName,
       departurePlace,
       travelNote,
+      note,
       ...fields
     } = editingStop;
 
@@ -229,6 +231,7 @@ export default function TripDetails() {
     try {
       const response = await api.patch(`/api/trips/${id}/stops/${stopId}`, {
         ...fields,
+        destinationNote: note.trim(),
         gettingThere,
       });
       setTrip(response.data.trip);
@@ -352,6 +355,7 @@ export default function TripDetails() {
         city: destination.city.trim(),
         state: destination.state.trim(),
         country: destination.country.trim(),
+        destinationNote: destination.note.trim(),
         airportCode: code,
       });
 
@@ -926,14 +930,14 @@ export default function TripDetails() {
                 className="border rounded-3 p-3 mt-3"
               >
                 <h3 className="h6 mb-3">Add Destination</h3>
-                {isAddDestinationOpen && (
-                  <CityAutocomplete
-                    onSelect={handleSelectCity}
-                    disabled={isDestinationBusy}
-                  />
-                )}
                 <div className="row g-3">
                   <div className="col-12 col-md-8">
+                    {isAddDestinationOpen && (
+                      <DestinationAutocomplete
+                        onSelect={handleSelectDestination}
+                        disabled={isDestinationBusy}
+                      />
+                    )}
                     <label htmlFor="destination-name" className="form-label">
                       Destination Name
                     </label>
@@ -1020,6 +1024,22 @@ export default function TripDetails() {
                       value={destination.country}
                       onChange={handleDestinationChange}
                       maxLength={150}
+                      disabled={!isAddDestinationOpen || isDestinationBusy}
+                    />
+                  </div>
+
+                  <div className="col-12">
+                    <label htmlFor="destination-note" className="form-label">
+                      Destination note (optional)
+                    </label>
+                    <textarea
+                      id="destination-note"
+                      name="note"
+                      className="form-control"
+                      rows={2}
+                      maxLength={300}
+                      value={destination.note}
+                      onChange={handleDestinationChange}
                       disabled={!isAddDestinationOpen || isDestinationBusy}
                     />
                   </div>
@@ -1281,6 +1301,13 @@ export default function TripDetails() {
                         </span>
                       )}
                     </div>
+
+                    {stop.destinationNote && (
+                      <div className="text-break">
+                        <strong>Destination note:</strong>{" "}
+                        {stop.destinationNote}
+                      </div>
+                    )}
 
                     {stop.gettingThere?.mode === "flight" && (
                       <div>
