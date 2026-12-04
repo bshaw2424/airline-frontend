@@ -62,9 +62,11 @@ export default function TripSharePanel({ tripId }) {
   return (
     <section className="border rounded p-3 mb-4">
       <h2 className="h5">Share itinerary</h2>
+
       <p>
-        Anyone with the link can view the trip name and stops in order. Notes,
-        saved ideas, photos, and videos stay private.
+        Anyone with the link can view the trip name, dates, stops in order, and
+        flight or driving details. Notes, saved ideas, photos, and videos stay
+        private.
       </p>
 
       {active === null && !error && (
@@ -104,14 +106,16 @@ export default function TripSharePanel({ tripId }) {
       )}
 
       {active !== null && (
-        <button
-          type="button"
-          className={`btn ${active ? "btn-outline-danger btn-sm" : "btn-primary"}`}
-          disabled={busy}
-          onClick={updateSharing}
-        >
-          {busy ? "..." : active ? "Close" : "Share Itinerary"}
-        </button>
+        <div className="d-grid d-xl-flex">
+          <button
+            type="button"
+            className={`btn ${active ? "btn-outline-danger btn-sm" : "btn-primary"}`}
+            disabled={busy}
+            onClick={updateSharing}
+          >
+            {busy ? "..." : active ? "Revoke" : "Share Itinerary"}
+          </button>
+        </div>
       )}
     </section>
   );

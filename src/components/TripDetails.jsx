@@ -370,31 +370,26 @@ export default function TripDetails() {
     }
   };
 
-  const handleMoveStop = async (stopId, direction) => {
-    if (isDestinationBusy) {
-      return;
-    }
+  const handleMoveStop = async (stopId, targetIndex) => {
+    if (isDestinationBusy) return;
 
     const sortedStops = [...(trip.tripStops || [])].sort(
       (a, b) => a.order - b.order,
     );
-
     const currentIndex = sortedStops.findIndex(stop => stop._id === stopId);
-    const targetIndex = currentIndex + direction;
 
     if (
       currentIndex === -1 ||
+      !Number.isInteger(targetIndex) ||
       targetIndex < 0 ||
-      targetIndex >= sortedStops.length
+      targetIndex >= sortedStops.length ||
+      targetIndex === currentIndex
     ) {
       return;
     }
 
-    [sortedStops[currentIndex], sortedStops[targetIndex]] = [
-      sortedStops[targetIndex],
-      sortedStops[currentIndex],
-    ];
-
+    const [movedStop] = sortedStops.splice(currentIndex, 1);
+    sortedStops.splice(targetIndex, 0, movedStop);
     const stopIds = sortedStops.map(stop => stop._id);
 
     setReorderingStops(true);
@@ -1322,32 +1317,32 @@ export default function TripDetails() {
                   </button>
 
                   <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    {!stop.isLegacy && (
-                      <div className="d-flex gap-2">
-                        <button
-                          type="button"
-                          className="btn btn-outline-secondary btn-sm"
-                          onClick={() => handleMoveStop(stop.id, -1)}
-                          disabled={isDestinationBusy || index === 0}
-                          aria-label={`Move ${stop.name} up`}
-                          title="Move up"
-                        >
-                          ↑
-                        </button>
-
-                        <button
-                          type="button"
-                          className="btn btn-outline-secondary btn-sm"
-                          onClick={() => handleMoveStop(stop.id, 1)}
-                          disabled={
-                            isDestinationBusy || index === tripStops.length - 1
+                    {!stop.isLegacy && tripStops.length > 1 && (
+                      <select
+                        className="form-select form-select-sm w-auto"
+                        aria-label={`Move ${stop.name} to a position`}
+                        disabled={isDestinationBusy}
+                        value=""
+                        onChange={event => {
+                          const position = event.target.value;
+                          if (position !== "") {
+                            handleMoveStop(stop.id, Number(position));
                           }
-                          aria-label={`Move ${stop.name} down`}
-                          title="Move down"
-                        >
-                          ↓
-                        </button>
-                      </div>
+                        }}
+                      >
+                        <option value="" disabled>
+                          Move to…
+                        </option>
+                        {tripStops.map((candidate, position) => (
+                          <option
+                            key={candidate._id}
+                            value={position}
+                            disabled={position === index}
+                          >
+                            {position + 1}
+                          </option>
+                        ))}
+                      </select>
                     )}
 
                     <div className="d-flex gap-2 ms-auto">
