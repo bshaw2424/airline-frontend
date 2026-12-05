@@ -317,7 +317,7 @@ export default function CollectionIdeas({
           <IdeaBrowser
             catalog={catalog}
             suggestedCities={suggestedCities}
-            savedIds={savedIds}
+            hiddenIds={savedIds}
             busy={busy || Boolean(tripDraft)}
             onSave={updateSavedIdea}
           />

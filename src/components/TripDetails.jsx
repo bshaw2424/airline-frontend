@@ -568,6 +568,12 @@ export default function TripDetails() {
   );
 
   const tripStops = trip.tripStops || [];
+  const hiddenIdeaIds = [
+    ...(trip.savedIdeas ?? []),
+    ...ideaCatalog.ideas
+      .filter(idea => hasDuplicateDestination(tripStops, idea))
+      .map(idea => idea.id),
+  ];
   const legacyDestinations = trip.destinations || [];
 
   // Identify legacy airport codes already represented
@@ -1142,7 +1148,7 @@ export default function TripDetails() {
                 suggestedCities={tripStops.map(
                   stop => stop.city || (stop.type === "city" ? stop.name : ""),
                 )}
-                savedIds={trip.savedIdeas ?? []}
+                hiddenIds={hiddenIdeaIds}
                 busy={
                   savingIdeaId !== null ||
                   unsavingIdeaId !== null ||

@@ -34,7 +34,7 @@ export function useIdeaCatalog() {
 export default function IdeaBrowser({
   catalog,
   suggestedCities,
-  savedIds,
+  hiddenIds,
   busy,
   onSave,
 }) {
@@ -61,9 +61,11 @@ export default function IdeaBrowser({
     search?.city === selectedCity && search.category === category
       ? search
       : null;
-  const visibleIdeas =
+  const matchingIdeas =
     activeSearch?.ideas ??
     localIdeas.filter(idea => category === "All" || idea.category === category);
+  const hiddenIdeaIds = new Set(hiddenIds);
+  const visibleIdeas = matchingIdeas.filter(idea => !hiddenIdeaIds.has(idea.id));
 
   function clearSearch() {
     setSearch(null);
@@ -195,11 +197,13 @@ export default function IdeaBrowser({
               {searchError}
             </p>
           )}
-          {activeSearch && (
+          {!searching && (activeSearch || !visibleIdeas.length) && (
             <p role="status" className="small text-muted">
               {visibleIdeas.length
-                ? `${visibleIdeas.length} ${activeSearch.mode === "ai" ? "AI-ranked" : "keyword"} ${visibleIdeas.length === 1 ? "match" : "matches"}`
-                : "No matching ideas in this catalog. Try another search or clear your filters."}
+                ? `${visibleIdeas.length} ${activeSearch?.mode === "ai" ? "AI-ranked" : "keyword"} ${visibleIdeas.length === 1 ? "match" : "matches"}`
+                : matchingIdeas.length
+                  ? "All matching ideas are already saved or added."
+                  : "No matching ideas in this catalog. Try another search or clear your filters."}
             </p>
           )}
           <div className="row row-cols-1 row-cols-sm-2 g-3">
@@ -213,11 +217,11 @@ export default function IdeaBrowser({
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-primary"
-                        disabled={busy || savedIds.includes(idea.id)}
+                        disabled={busy}
                         onClick={() => onSave(idea.id)}
-                        aria-label={`${savedIds.includes(idea.id) ? "Saved" : "Save"} ${idea.name}`}
+                        aria-label={`Save ${idea.name}`}
                       >
-                        {savedIds.includes(idea.id) ? "Saved ✓" : "Save"}
+                        Save
                       </button>
                     </div>
                   </article>
