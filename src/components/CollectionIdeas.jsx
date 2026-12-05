@@ -122,7 +122,7 @@ export default function CollectionIdeas({
   function renderIdeaActions(savedIdeaId) {
     return (
       <div className="mt-3">
-        <div className="d-flex gap-2 flex-wrap">
+        <div className="d-grid d-xl-flex flex-xl-wrap gap-2">
           <button
             type="button"
             className="btn btn-outline-primary btn-sm"
@@ -190,56 +190,52 @@ export default function CollectionIdeas({
 
   return (
     <section className="mt-4" aria-labelledby="saved-places-heading">
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 border border-1 rounded">
-        <div className="d-flex flex-column flex-lg-row align-items-center justify-content-lg-between gap-2  w-100">
-          <h2
-            id="saved-places-heading"
-            className="h3 mb-0 p-0 w-100 align-items-sm-center"
+      <div className="d-flex flex-column flex-xl-row align-items-xl-center justify-content-xl-between gap-2 p-3 mb-3 border rounded">
+        <h2
+          id="saved-places-heading"
+          className="h3 mb-0"
+        >
+          <button
+            type="button"
+            className="btn btn-link p-0 text-reset text-decoration-none fs-5 d-inline-flex align-items-center gap-2"
+            aria-expanded={showSavedPlaces}
+            aria-controls="saved-places-content"
+            onClick={() => setShowSavedPlaces(open => !open)}
           >
-            <button
-              type="button"
-              className="btn btn-link p-3 text-reset text-decoration-none fs-5 d-inline-flex align-items-center gap-2"
-              aria-expanded={showSavedPlaces}
-              aria-controls="saved-places-content"
-              onClick={() => setShowSavedPlaces(open => !open)}
-            >
-              Saved Places
-              {showSavedPlaces ? (
-                <FaChevronUp size={12} aria-hidden="true" />
-              ) : (
-                <FaChevronDown size={12} aria-hidden="true" />
-              )}
-            </button>
-          </h2>
-          <div className="container d-flex flex-wrap gap-2 justify-content-center justify-content-lg-end align-items-center">
-            {savedIdeas.length > 0 && !tripDraft && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={busy}
-                onClick={openTripDraft}
-              >
-                Create trip from collection
-              </button>
+            Saved Places
+            {showSavedPlaces ? (
+              <FaChevronUp size={12} aria-hidden="true" />
+            ) : (
+              <FaChevronDown size={12} aria-hidden="true" />
             )}
-
+          </button>
+        </h2>
+        <div className="d-grid d-xl-flex flex-xl-wrap gap-2">
+          {savedIdeas.length > 0 && !tripDraft && (
             <button
               type="button"
-              className="btn btn-outline-primary btn-sm"
-              aria-expanded={showBrowser}
-              onClick={() => setShowBrowser(open => !open)}
+              className="btn btn-primary btn-sm"
+              disabled={busy}
+              onClick={openTripDraft}
             >
-              {showBrowser ? "Hide Idea Search" : "Find Ideas"}
+              Create trip from collection
             </button>
-            <Link
-              to="/my-trips"
-              className="btn btn-outline-secondary btn-sm me-4"
-            >
-              View trips
-            </Link>
-          </div>
+          )}
+          <button
+            type="button"
+            className="btn btn-outline-primary btn-sm"
+            aria-expanded={showBrowser}
+            onClick={() => setShowBrowser(open => !open)}
+          >
+            {showBrowser ? "Hide Idea Search" : "Find Ideas"}
+          </button>
+          <Link
+            to="/my-trips"
+            className="btn btn-outline-secondary btn-sm"
+          >
+            View trips
+          </Link>
         </div>
-        {/* Link to trips from collections pages  */}
       </div>
 
       {error && (

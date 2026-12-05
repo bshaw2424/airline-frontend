@@ -702,9 +702,14 @@ export default function TripDetails() {
       <section className="border rounded-3 p-4">
         {/* Trip heading and actions */}
         <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3">
-          <h1 className="fw-bold mb-0">{trip.name}</h1>
+          <div>
+            <h1 className="fw-bold mb-0">{trip.name}</h1>
+            {trip.mainDestination && (
+              <p className="text-muted mb-0">{trip.mainDestination}</p>
+            )}
+          </div>
 
-          <div className="d-flex flex-wrap gap-2">
+          <div className="d-grid d-xl-flex flex-xl-wrap gap-2">
             <button
               type="button"
               className="btn btn-outline-primary btn-sm"
