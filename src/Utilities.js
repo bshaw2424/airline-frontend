@@ -391,3 +391,27 @@ export const axiosCallToLatitudeAndLongitudeCoordinates = async airportCode => {
     return null;
   }
 };
+
+export function hasDuplicateDestination(stops, destination, excludedStopId) {
+  const normalize = value =>
+    (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+  const airportCode = normalize(destination.airportCode);
+
+  return stops.some(stop => {
+    if (excludedStopId && stop.id === excludedStopId) return false;
+
+    if (destination.type === "airport" && airportCode) {
+      return (
+        stop.type === "airport" && normalize(stop.airportCode) === airportCode
+      );
+    }
+
+    return (
+      normalize(stop.name) === normalize(destination.name) &&
+      normalize(stop.city) === normalize(destination.city) &&
+      normalize(stop.state) === normalize(destination.state) &&
+      normalize(stop.country) === normalize(destination.country)
+    );
+  });
+}

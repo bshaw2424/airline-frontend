@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import api from "../api/axios";
+import { hasDuplicateDestination } from "../Utilities";
 import EditTrip from "./EditTrip";
 import DestinationSearch from "./DestinationSearch";
 import TripMap from "./TripMap";
@@ -35,33 +36,47 @@ const destinationTypes = [
   { value: "custom", label: "Custom Place" },
 ];
 
-function hasDuplicateDestination(stops, destination, excludedStopId) {
-  const normalize = value =>
-    (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
-  const airportCode = normalize(destination.airportCode);
-
-  return stops.some(stop => {
-    if (stop.id === excludedStopId) return false;
-
-    if (destination.type === "airport" && airportCode) {
-      return (
-        stop.type === "airport" && normalize(stop.airportCode) === airportCode
-      );
-    }
-
-    return (
-      normalize(stop.name) === normalize(destination.name) &&
-      normalize(stop.city) === normalize(destination.city) &&
-      normalize(stop.state) === normalize(destination.state) &&
-      normalize(stop.country) === normalize(destination.country)
-    );
-  });
+function emptyRouteSelection(tripId) {
+  return {
+    tripId,
+    fromId: "",
+    toId: "",
+    address: "",
+    useAddress: false,
+    picking: "from",
+  };
 }
 
 export default function TripDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [routeSelection, setRouteSelection] = useState(null);
+
+  const selection =
+    routeSelection?.tripId === id ? routeSelection : emptyRouteSelection(id);
+
+  const updateRouteSelection = useCallback(
+    changes => {
+      setRouteSelection(current => ({
+        ...(current?.tripId === id ? current : emptyRouteSelection(id)),
+        ...changes,
+      }));
+    },
+    [id],
+  );
+
+  function selectRouteStop(stopId) {
+    if (selection.picking === "from" && !selection.useAddress) {
+      updateRouteSelection({
+        fromId: stopId,
+        toId: selection.toId === stopId ? "" : selection.toId,
+        picking: "to",
+      });
+    } else if (selection.useAddress || selection.fromId !== stopId) {
+      updateRouteSelection({ toId: stopId });
+    }
+  }
 
   const [trip, setTrip] = useState(null);
   const [sourceCollectionId, setSourceCollectionId] = useState(null);
@@ -792,7 +807,15 @@ export default function TripDetails() {
             <span className="badge text-bg-secondary">{destinationCount}</span>
           </div>
 
-          {itineraryStops.length > 0 && <TripMap stops={itineraryStops} />}
+          {itineraryStops.length > 0 && (
+            <TripMap
+              key={`map:${id}`}
+              stops={itineraryStops}
+              selection={selection}
+              onSelectionChange={updateRouteSelection}
+              onSelectStop={selectRouteStop}
+            />
+          )}
 
           <div className="mb-3 d-grid gap-2 d-lg-flex">
             <button
@@ -1271,7 +1294,20 @@ export default function TripDetails() {
               {itineraryStops.map((stop, index) => (
                 <li key={stop.id} className="list-group-item trip-stop-row">
                   <div>
-                    <div className="fw-semibold">📍 {stop.name}</div>
+                    <button
+                      type="button"
+                      className="btn btn-link p-0 text-start fw-semibold"
+                      onClick={() => selectRouteStop(stop.id)}
+                      aria-label={`${index + 1}. ${stop.name}, select for route`}
+                    >
+                      {index + 1}. {stop.name}
+                    </button>
+                    {!selection.useAddress && selection.fromId === stop.id && (
+                      <span className="badge text-bg-primary ms-2">From</span>
+                    )}
+                    {selection.toId === stop.id && (
+                      <span className="badge text-bg-primary ms-2">To</span>
+                    )}
 
                     <div className="text-muted small">
                       {destinationTypes.find(type => type.value === stop.type)
