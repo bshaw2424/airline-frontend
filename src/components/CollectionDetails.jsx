@@ -984,10 +984,6 @@ export default function CollectionDetails() {
         <div className="card-body p-3 p-md-4">
           <h2 className="h5 mb-2">Add a Destination</h2>
 
-          <p className="text-muted small mb-3">
-            Search by city, state, airport name, or airport code.
-          </p>
-
           <DestinationSearch
             destinations={availableDestinations}
             savedCodes={collection.destinations || []}

@@ -102,7 +102,7 @@ export default function DestinationSearch({
 
   return (
     <div>
-      <label htmlFor="destinationSearch" className="form-label fw-semibold">
+      <label htmlFor="destinationSearch" className="visually-hidden">
         {isTripMode ? "Search Existing Airports" : "Search Destinations"}
       </label>
 
