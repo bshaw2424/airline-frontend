@@ -36,7 +36,6 @@ const destinationTypes = [
   { value: "custom", label: "Custom Place" },
 ];
 
-
 function emptyRouteSelection(tripId) {
   return {
     tripId,
@@ -1253,7 +1252,7 @@ export default function TripDetails() {
             </section>
           )}
 
-          <TripSharePanel key={id} tripId={id} />
+          <TripSharePanel key={`share:${id}`} tripId={id} />
 
           {/* Destination errors */}
           {destinationError && (

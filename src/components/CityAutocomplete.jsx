@@ -86,6 +86,11 @@ export default function DestinationAutocomplete({
         if (!active) return;
 
         widget = new PlaceAutocompleteElement();
+        if (forRoute) {
+          widget.style.width = "100%";
+          widget.style.minWidth = "0";
+          widget.style.boxSizing = "border-box";
+        }
         widget.placeholder = forRoute
           ? "Search for a hotel or address"
           : "Search for a city, hotel, or attraction";
