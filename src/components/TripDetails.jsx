@@ -116,15 +116,39 @@ export default function TripDetails() {
 
   const editHeadingRef = useRef(null);
   const returnEditButtonRef = useRef(null);
+  const autofilledPlaceRef = useRef(null);
   const editingStopId = editingStop?.id;
 
   const handleSelectDestination = useCallback(place => {
+    autofilledPlaceRef.current = place;
     setDestination(current => ({
       ...current,
       ...place,
     }));
     setAddDestinationError("");
   }, []);
+
+  const handleClearDestination = useCallback(() => {
+    const place = autofilledPlaceRef.current;
+    autofilledPlaceRef.current = null;
+
+    if (!place) return;
+
+    setDestination(current => ({
+      ...current,
+      name: current.name === place.name ? "" : current.name,
+      city: current.city === place.city ? "" : current.city,
+      state: current.state === place.state ? "" : current.state,
+      country: current.country === place.country ? "" : current.country,
+    }));
+    setAddDestinationError("");
+  }, []);
+
+  useEffect(() => {
+    if (!isAddDestinationOpen) {
+      autofilledPlaceRef.current = null;
+    }
+  }, [isAddDestinationOpen]);
 
   useEffect(() => {
     if (editingStopId) {
@@ -968,6 +992,7 @@ export default function TripDetails() {
                     {isAddDestinationOpen && (
                       <DestinationAutocomplete
                         onSelect={handleSelectDestination}
+                        onClear={handleClearDestination}
                         disabled={isDestinationBusy}
                       />
                     )}
@@ -1149,9 +1174,13 @@ export default function TripDetails() {
               <IdeaBrowser
                 key={id}
                 catalog={ideaCatalog}
-                suggestedCities={tripStops.map(
+                suggestedCities={itineraryStops.map(
                   stop => stop.city || (stop.type === "city" ? stop.name : ""),
                 )}
+                airportCodes={itineraryStops.flatMap(stop => [
+                  stop.airportCode,
+                  stop.gettingThere?.arrivalAirportCode,
+                ])}
                 hiddenIds={hiddenIdeaIds}
                 busy={
                   savingIdeaId !== null ||

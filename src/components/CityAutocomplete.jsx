@@ -3,6 +3,7 @@ import { useJsApiLoader } from "@react-google-maps/api";
 
 export default function DestinationAutocomplete({
   onSelect,
+  onClear,
   disabled,
   forRoute = false,
 }) {
@@ -11,6 +12,7 @@ export default function DestinationAutocomplete({
     : "Enter the destination below.";
   const containerRef = useRef(null);
   const [error, setError] = useState("");
+  const [resetCount, setResetCount] = useState(0);
   const { isLoaded, loadError } = useJsApiLoader({
     id: "google-map-script",
     googleMapsApiKey: process.env.REACT_APP_API_KEY,
@@ -86,6 +88,9 @@ export default function DestinationAutocomplete({
         if (!active) return;
 
         widget = new PlaceAutocompleteElement();
+        if (onClear) {
+          widget.noClearButton = true;
+        }
         if (forRoute) {
           widget.style.width = "100%";
           widget.style.minWidth = "0";
@@ -119,7 +124,7 @@ export default function DestinationAutocomplete({
       widget?.removeEventListener("gmp-error", handleSearchError);
       widget?.remove();
     };
-  }, [isLoaded, onSelect, forRoute, manualEntry]);
+  }, [isLoaded, onSelect, onClear, forRoute, resetCount, manualEntry]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -130,6 +135,20 @@ export default function DestinationAutocomplete({
     <div className="mb-3">
       <div className="form-label">Find a place (optional)</div>
       <div ref={containerRef} />
+      {onClear && isLoaded && !loadError && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-secondary mt-2"
+          disabled={disabled}
+          onClick={() => {
+            setError("");
+            setResetCount(count => count + 1);
+            onClear();
+          }}
+        >
+          Clear place
+        </button>
+      )}
       {(loadError || error) && (
         <p role="status" className="form-text">
           {error || `Place search is unavailable. ${manualEntry}`}

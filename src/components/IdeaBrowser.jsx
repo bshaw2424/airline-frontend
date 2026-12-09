@@ -34,12 +34,14 @@ export function useIdeaCatalog() {
 export default function IdeaBrowser({
   catalog,
   suggestedCities,
+  airportCodes = [],
   hiddenIds,
   busy,
   onSave,
 }) {
   const fieldId = useId();
   const [city, setCity] = useState(null);
+  const [airportSuggestion, setAirportSuggestion] = useState(null);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState(null);
@@ -48,12 +50,71 @@ export default function IdeaBrowser({
 
   const { ideas, error, loading } = catalog;
   const cities = [...new Set(ideas.map(idea => idea.city))];
-  const suggestedCity = cities.find(candidate =>
-    suggestedCities.some(
-      value => value?.trim().toLowerCase() === candidate.toLowerCase(),
+
+  // Check the suggested cities in itinerary order.
+  const suggestedCity = suggestedCities
+    .map(value =>
+      cities.find(
+        candidate => value?.trim().toLowerCase() === candidate.toLowerCase(),
+      ),
+    )
+    .find(Boolean);
+
+  const airportCodeKey = [
+    ...new Set(
+      airportCodes
+        .map(code => code?.trim().toUpperCase())
+        .filter(code => /^[A-Z0-9]{3}$/.test(code ?? "")),
     ),
-  );
-  const selectedCity = city ?? suggestedCity ?? "";
+  ].join(",");
+
+  useEffect(() => {
+    if (loading || error || city !== null || suggestedCity || !airportCodeKey) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    // Use the first airport whose city has ideas in the catalog.
+    async function findAirportCity() {
+      for (const code of airportCodeKey.split(",")) {
+        try {
+          const { data } = await api.get("/api/destinations/search", {
+            params: { q: code },
+            signal: controller.signal,
+          });
+
+          if (controller.signal.aborted) return;
+
+          const airport = data.find(
+            result => result.airport_code?.trim().toUpperCase() === code,
+          );
+          const airportCity = airport?.city?.trim().toLowerCase();
+          const matchingIdea = ideas.find(
+            idea => idea.city.toLowerCase() === airportCity,
+          );
+
+          if (matchingIdea) {
+            setAirportSuggestion({
+              key: airportCodeKey,
+              city: matchingIdea.city,
+            });
+            return;
+          }
+        } catch {
+          if (controller.signal.aborted) return;
+          // Continue to the next airport after a failed lookup.
+        }
+      }
+    }
+
+    findAirportCity();
+    return () => controller.abort();
+  }, [airportCodeKey, city, error, ideas, loading, suggestedCity]);
+
+  const airportCity =
+    airportSuggestion?.key === airportCodeKey ? airportSuggestion.city : "";
+  const selectedCity = city ?? suggestedCity ?? airportCity;
   const localIdeas = ideas.filter(idea => idea.city === selectedCity);
   const categories = ["All", ...new Set(localIdeas.map(idea => idea.category))];
 
@@ -65,7 +126,9 @@ export default function IdeaBrowser({
     activeSearch?.ideas ??
     localIdeas.filter(idea => category === "All" || idea.category === category);
   const hiddenIdeaIds = new Set(hiddenIds);
-  const visibleIdeas = matchingIdeas.filter(idea => !hiddenIdeaIds.has(idea.id));
+  const visibleIdeas = matchingIdeas.filter(
+    idea => !hiddenIdeaIds.has(idea.id),
+  );
 
   function clearSearch() {
     setSearch(null);
