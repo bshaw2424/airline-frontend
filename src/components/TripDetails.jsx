@@ -1181,6 +1181,7 @@ export default function TripDetails() {
                   stop.airportCode,
                   stop.gettingThere?.arrivalAirportCode,
                 ])}
+                itineraryStops={itineraryStops}
                 hiddenIds={hiddenIdeaIds}
                 busy={
                   savingIdeaId !== null ||

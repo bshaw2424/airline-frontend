@@ -35,6 +35,7 @@ export default function IdeaBrowser({
   catalog,
   suggestedCities,
   airportCodes = [],
+  itineraryStops = [],
   hiddenIds,
   busy,
   onSave,
@@ -126,9 +127,24 @@ export default function IdeaBrowser({
     activeSearch?.ideas ??
     localIdeas.filter(idea => category === "All" || idea.category === category);
   const hiddenIdeaIds = new Set(hiddenIds);
-  const visibleIdeas = matchingIdeas.filter(
-    idea => !hiddenIdeaIds.has(idea.id),
+
+  const selectedCityKey = selectedCity.trim().toLowerCase();
+  const neighborhoodNames = new Set(
+    itineraryStops
+      .filter(stop => stop.city?.trim().toLowerCase() === selectedCityKey)
+      .map(stop => stop.name?.trim().toLowerCase())
+      .filter(Boolean),
   );
+
+  const visibleIdeas = matchingIdeas
+    .filter(idea => !hiddenIdeaIds.has(idea.id))
+    .sort(
+      (first, second) =>
+        Number(
+          neighborhoodNames.has(second.neighborhood?.trim().toLowerCase()),
+        ) -
+        Number(neighborhoodNames.has(first.neighborhood?.trim().toLowerCase())),
+    );
 
   function clearSearch() {
     setSearch(null);
