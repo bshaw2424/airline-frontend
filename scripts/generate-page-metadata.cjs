@@ -39,7 +39,7 @@ const airlines = [
   ["alaska-airlines", "Alaska Airlines"],
   ["allegiant-air", "Allegiant Air"],
   ["american-airlines", "American Airlines"],
-  ["delta-airlines", "Delta Air Lines"],
+  ["delta-airlines", "Delta Airlines"],
   ["frontier-airlines", "Frontier Airlines"],
   ["hawaiian-airlines", "Hawaiian Airlines"],
   ["jetblue-airways", "JetBlue Airways"],
