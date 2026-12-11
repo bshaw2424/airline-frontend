@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import api from "../api/axios";
 
+const MAX_VIDEO_MIB = 100;
+
 export default function TripStopPhotos({
   tripId,
   stop,
@@ -14,6 +16,7 @@ export default function TripStopPhotos({
   const [error, setError] = useState("");
   // Upload status and gallery refresh trigger
   const [uploading, setUploading] = useState(null);
+  const [videoUploadProgress, setVideoUploadProgress] = useState(null);
   const [uploadError, setUploadError] = useState("");
   const [photoListVersion, setPhotoListVersion] = useState(0);
   // Caption draft and save status
@@ -113,7 +116,7 @@ export default function TripStopPhotos({
     setUploadError("");
 
     const isVideo = mediaType === "video";
-    const maxMiB = isVideo ? 25 : 5;
+    const maxMiB = isVideo ? MAX_VIDEO_MIB : 5;
 
     if (file.size > maxMiB * 1024 * 1024) {
       setUploadError(`Choose a ${mediaType} that is ${maxMiB} MiB or smaller.`);
@@ -123,12 +126,22 @@ export default function TripStopPhotos({
     const formData = new FormData();
     formData.append(mediaType, file);
 
+    setVideoUploadProgress(null);
     setUploading(mediaType);
 
     try {
       const { data } = await api.post(
         `/api/trips/${tripId}/stops/${stop.id}/${isVideo ? "videos" : "photos"}`,
         formData,
+        isVideo
+          ? {
+              onUploadProgress: ({ loaded, total }) => {
+                if (total) {
+                  setVideoUploadProgress(Math.floor((loaded / total) * 100));
+                }
+              },
+            }
+          : undefined,
       );
 
       setMediaSort("newest");
@@ -136,7 +149,10 @@ export default function TripStopPhotos({
       onTripUpdated?.(data.trip);
     } catch (error) {
       setUploadError(
-        error.response?.data?.message || `Unable to upload the ${mediaType}.`,
+        error.response?.data?.message ||
+          (isVideo && !error.response
+            ? "The server did not confirm the upload. Reopen the gallery to see whether the video was saved."
+            : `Unable to upload the ${mediaType}.`),
       );
     } finally {
       setUploading(null);
@@ -401,9 +417,13 @@ export default function TripStopPhotos({
 
           {uploading && (
             <p role="status" className="mt-2 mb-0">
-              {uploading === "video"
-                ? "Uploading and processing video…"
-                : "Uploading photo…"}
+              {uploading === "photo" && "Uploading photo…"}
+              {uploading === "video" &&
+                (videoUploadProgress === null
+                  ? "Uploading video…"
+                  : videoUploadProgress >= 100
+                    ? "Processing video…"
+                    : `Uploading video… ${videoUploadProgress}%`)}
             </p>
           )}
 
