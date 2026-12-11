@@ -352,7 +352,7 @@ export default function TripMap({
         <p className="small text-muted">
           Choose a numbered pin or an itinerary stop.
         </p>
-        <div className="d-grid gap-2">
+        <div className="d-flex flex-column gap-2">
           <div>
             <label className="form-label" htmlFor={`${fieldId}-from`}>
               From
