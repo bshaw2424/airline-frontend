@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import CreateTrip from "./CreateTrip";
 import TripCard from "./TripCard";
 import FeatureTips from "./FeatureTips";
 
 export default function MyTrips() {
+  const navigate = useNavigate();
+
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -26,8 +29,22 @@ export default function MyTrips() {
 
         setTrips(response.data.trips);
       } catch (error) {
+        // Ignore requests canceled when the component unmounts.
         if (controller.signal.aborted) return;
 
+        // Redirect signed-out users or users with expired sessions.
+        if (error.response?.status === 401) {
+          navigate("/login", { replace: true });
+          return;
+        }
+
+        // Handle users who lack permission.
+        if (error.response?.status === 403) {
+          setError("You do not have permission to access these trips.");
+          return;
+        }
+
+        // Handle server errors and network failures.
         console.error("Unable to fetch trips:", error);
         setError("Unable to load your trips. Please try again.");
       } finally {
@@ -40,7 +57,7 @@ export default function MyTrips() {
     fetchTrips();
 
     return () => controller.abort();
-  }, []);
+  }, [navigate]);
 
   return (
     <main className="container py-4">
