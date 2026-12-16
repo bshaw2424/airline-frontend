@@ -2,16 +2,41 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { hasDuplicateDestination } from "../Utilities";
+import { classifyImport, outboundAirport } from "./flightRoutes";
 import EditTrip from "./EditTrip";
 import DestinationSearch from "./DestinationSearch";
 import TripMap from "./TripMap";
 import EditTripStop from "./EditTripStop";
 import TripStopPhotos from "./TripStopPhotos";
 import TripSharePanel from "./TripSharePanel";
+import { FlightDetailsFields, FlightDetailsSummary, useAirportName } from "./TripFlightDetails";
 import DestinationAutocomplete from "./CityAutocomplete";
 import IdeaBrowser, { useIdeaCatalog } from "./IdeaBrowser";
 // react icons
 import { BiCollection } from "react-icons/bi";
+
+// Rebuild the arrival from the actual form rows if the import callback
+// supplied no airport. A manual choice always takes priority.
+function flightArrival(form) {
+  if (form.arrivalAirportCode) return form.arrivalAirportCode;
+  const rows = form.flights || [];
+  if (!rows.length || rows.every(f => f.flightType === "return")) return "";
+  const legs = rows.filter(f => f.flightType !== "additionalTraveler");
+  const unclassified = legs.every(f => !f.flightType || ["other", "return"].includes(f.flightType));
+  const route = classifyImport(legs.map(f =>
+    unclassified && f.flightType === "other" ? {...f, flightType: ""} : f
+  ));
+  return outboundAirport(route);
+}
+
+function withFlights(current, flights, airport) {
+  const next = {...current, ...airport, flights};
+  if (!next.arrivalAirportCode && flights.length > (current.flights || []).length) {
+    next.arrivalAirportCode = flightArrival(next);
+    next.arrivalAirportName = "";
+  }
+  return next;
+}
 
 const initialDestination = {
   name: "",
@@ -24,6 +49,7 @@ const initialDestination = {
   travelMode: "",
   arrivalAirportCode: "",
   arrivalAirportName: "",
+  flights: [],
   departurePlace: "",
   travelNote: "",
 };
@@ -101,6 +127,8 @@ export default function TripDetails() {
   const [reorderingStops, setReorderingStops] = useState(false);
 
   const [editingStop, setEditingStop] = useState(null);
+  useAirportName(destination, setDestination);
+  useAirportName(editingStop, setEditingStop);
   const [savingStop, setSavingStop] = useState(false);
   const [editStopError, setEditStopError] = useState("");
   const [photoStop, setPhotoStop] = useState(null);
@@ -184,6 +212,7 @@ export default function TripDetails() {
       travelMode: stop.gettingThere?.mode ?? "",
       arrivalAirportCode: stop.gettingThere?.arrivalAirportCode ?? "",
       arrivalAirportName: stop.gettingThere?.arrivalAirportName ?? "",
+      flights: stop.gettingThere?.flights ?? [],
       departurePlace: stop.gettingThere?.departurePlace ?? "",
       travelNote: stop.gettingThere?.note ?? "",
     });
@@ -231,8 +260,9 @@ export default function TripDetails() {
     const {
       id: stopId,
       travelMode,
-      arrivalAirportCode,
+      arrivalAirportCode: selectedAirport,
       arrivalAirportName,
+      flights,
       departurePlace,
       travelNote,
       note,
@@ -242,6 +272,7 @@ export default function TripDetails() {
     let gettingThere = null;
 
     if (travelMode === "flight") {
+      const arrivalAirportCode = selectedAirport || flightArrival(editingStop);
       if (!arrivalAirportCode) {
         setEditStopError("Choose the airport you plan to fly into.");
         return;
@@ -251,6 +282,7 @@ export default function TripDetails() {
         mode: "flight",
         arrivalAirportCode,
         arrivalAirportName,
+        flights,
         note: travelNote.trim(),
       };
     }
@@ -346,8 +378,9 @@ export default function TripDetails() {
 
     const {
       travelMode,
-      arrivalAirportCode,
+      arrivalAirportCode: selectedAirport,
       arrivalAirportName = "",
+      flights,
       departurePlace = "",
       travelNote = "",
     } = destination;
@@ -355,6 +388,7 @@ export default function TripDetails() {
     let gettingThere;
 
     if (travelMode === "flight") {
+      const arrivalAirportCode = selectedAirport || flightArrival(destination);
       if (!arrivalAirportCode) {
         setAddDestinationError("Choose the airport you plan to fly into.");
         return;
@@ -363,6 +397,7 @@ export default function TripDetails() {
         mode: "flight",
         arrivalAirportCode,
         arrivalAirportName: arrivalAirportName.trim(),
+        flights,
         note: travelNote.trim(),
       };
     }
@@ -915,6 +950,11 @@ export default function TripDetails() {
                         onSelect={handleSelectArrivalAirport}
                         disabled={isDestinationBusy}
                       />
+                      {!destination.arrivalAirportCode && flightArrival(destination) && (
+                        <p className="small mt-2" role="status">
+                          Flights suggest {flightArrival(destination)}. Choose another airport above or save to use this one.
+                        </p>
+                      )}
                       {destination.arrivalAirportCode && (
                         <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
                           <p className="mb-0" role="status">
@@ -940,6 +980,16 @@ export default function TripDetails() {
                           </button>
                         </div>
                       )}
+                      <FlightDetailsFields
+                        flights={destination.flights}
+                        formId="add-trip-destination-form"
+                        arrivalAirportCode={destination.arrivalAirportCode}
+                        disabled={isDestinationBusy}
+                        onChange={(flights, airport) => {
+                          setDestination(current => withFlights(current, flights, airport));
+                          setAddDestinationError("");
+                        }}
+                      />
                     </div>
                   )}
 
@@ -983,6 +1033,7 @@ export default function TripDetails() {
                 </div>
               )}
               <form
+                id="add-trip-destination-form"
                 onSubmit={handleAddDestination}
                 className="border rounded-3 p-3 mt-3"
               >
@@ -1309,6 +1360,10 @@ export default function TripDetails() {
                 onSave={handleSaveStop}
                 onCancel={handleCancelEditStop}
                 onSelectArrivalAirport={handleEditArrivalAirport}
+                onFlightsChange={(flights, airport) => {
+                  setEditingStop(current => withFlights(current, flights, airport));
+                  setEditStopError("");
+                }}
               />
             </div>
           )}
@@ -1385,28 +1440,8 @@ export default function TripDetails() {
                       </div>
                     )}
 
-                    {stop.gettingThere?.mode === "flight" && (
-                      <div>
-                        <strong>Fly into:</strong>{" "}
-                        {stop.gettingThere.arrivalAirportCode}
-                        {stop.gettingThere.arrivalAirportName &&
-                          ` — ${stop.gettingThere.arrivalAirportName}`}
-                      </div>
-                    )}
-
-                    {stop.gettingThere?.mode === "drive" && (
-                      <div>
-                        <strong>Getting there:</strong> Drive
-                        {stop.gettingThere.departurePlace &&
-                          ` from ${stop.gettingThere.departurePlace}`}
-                      </div>
-                    )}
-
-                    {stop.gettingThere?.note && (
-                      <div>
-                        <strong>Travel note:</strong> {stop.gettingThere.note}
-                      </div>
-                    )}
+                    <FlightDetailsSummary gettingThere={stop.gettingThere} tripId={id}
+                      stopId={stop.id ?? stop._id} name={stop.name} onSaved={setTrip} />
                   </div>
 
                   <button

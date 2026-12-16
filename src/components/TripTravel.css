@@ -1,0 +1,31 @@
+.trip-travel { overflow-wrap: anywhere; }
+.trip-travel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+.trip-travel > summary::-webkit-details-marker { display: none; }
+.trip-travel > summary:focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; }
+.trip-travel > summary:hover strong { text-decoration: underline; }
+.trip-travel > summary > svg { color: #0d6efd; flex: none; }
+.trip-travel[open] > summary > svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .trip-travel > summary > svg { transition: transform .18s ease; }
+}
+.trip-travel-body { padding: 0 0 .35rem .8rem; border-left: 2px solid #d7e6fb; }
+.trip-travel-flight + .trip-travel-flight {
+  margin-top: .65rem;
+  padding-top: .65rem;
+  border-top: 1px solid #dee2e6;
+}
+.trip-travel-flight > strong { display: flex; gap: .4rem; align-items: center; color: #095abb; }
+.trip-travel-flight svg { flex: none; }
+.trip-travel-route { margin: .2rem 0; font-weight: 600; }
+.trip-travel-time { color: #495666; font-size: .9em; }
+.trip-travel-flight + .trip-travel-note { margin-top: .55rem; }
+.trip-travel-people { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+.trip-travel-people span { border-radius: 1rem; background: #edf3fb; padding: .1rem .55rem; font-size: .85em; }

@@ -1,4 +1,5 @@
 import DestinationSearch from "./DestinationSearch";
+import { FlightDetailsFields } from "./TripFlightDetails";
 // Each entry describes a text input. The name matches a field on the stop
 // and tells TripDetails which value to update when the user types.
 const textFields = [
@@ -21,6 +22,7 @@ export default function EditTripStop({
   onSave,
   onCancel,
   onSelectArrivalAirport,
+  onFlightsChange,
   headingRef,
 }) {
   return (
@@ -119,6 +121,12 @@ export default function EditTripStop({
                     {stop.arrivalAirportName && ` - ${stop.arrivalAirportName}`}
                   </p>
                 )}
+                <FlightDetailsFields
+                  flights={stop.flights}
+                  arrivalAirportCode={stop.arrivalAirportCode}
+                  disabled={isBusy}
+                  onChange={onFlightsChange}
+                />
               </div>
             )}
 
